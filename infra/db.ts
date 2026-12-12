@@ -10,7 +10,7 @@ const db: DatabaseType = new Database(path.join(__dirname, "../database.db"));
 
 const umzug = new Umzug({
   migrations: {
-    glob: path.join(__dirname, "../migrations/*.sql"),
+    glob: path.join(__dirname, "../migrations/*.sql").replaceAll("\\", "/"),
     resolve: ({ name, path: migrationPath }) => ({
       name,
       up: async () => {
@@ -38,7 +38,7 @@ const umzug = new Umzug({
   logger: console,
 });
 
-await umzug.up();
+const executedMigrations = await umzug.up();
 
-console.log(`Migrações executadas!`);
+console.log(`${executedMigrations.length} migrações executadas!`);
 export default db;
