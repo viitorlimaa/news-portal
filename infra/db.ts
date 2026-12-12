@@ -38,7 +38,7 @@ const umzug = new Umzug({
   logger: console,
 });
 
-await umzug.up();
+const executedMigrations = await umzug.up();
 
-console.log(`Migrações executadas!`);
+console.log(`${executedMigrations.length} migrações executadas!`);
 export default db;
