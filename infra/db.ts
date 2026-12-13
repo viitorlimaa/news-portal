@@ -1,16 +1,16 @@
 import Database, { type Database as DatabaseType } from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Umzug } from "umzug";
+import { env } from "../shared/env.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = process.cwd();
 
-const db: DatabaseType = new Database(path.join(__dirname, "../database.db"));
+const db: DatabaseType = new Database(path.resolve(projectRoot, env.DB_PATH));
 
 const umzug = new Umzug({
   migrations: {
-    glob: path.join(__dirname, "../migrations/*.sql").replaceAll("\\", "/"),
+    glob: path.join(projectRoot, "migrations", "*.sql").replaceAll("\\", "/"),
     resolve: ({ name, path: migrationPath }) => ({
       name,
       up: async () => {
