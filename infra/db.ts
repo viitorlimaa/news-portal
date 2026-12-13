@@ -5,12 +5,17 @@ import { Umzug } from "umzug";
 import { env } from "../shared/env.js";
 
 const projectRoot = process.cwd();
+const migrationsDirectory = path.join(projectRoot, "migrations");
+
+if (!fs.existsSync(migrationsDirectory)) {
+  throw new Error(`Pasta migrations não encontrada em ${migrationsDirectory}`);
+}
 
 const db: DatabaseType = new Database(path.resolve(projectRoot, env.DB_PATH));
 
 const umzug = new Umzug({
   migrations: {
-    glob: path.join(projectRoot, "migrations", "*.sql").replaceAll("\\", "/"),
+    glob: ["*.sql", { cwd: migrationsDirectory }],
     resolve: ({ name, path: migrationPath }) => ({
       name,
       up: async () => {

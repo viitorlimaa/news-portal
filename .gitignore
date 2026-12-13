@@ -28,4 +28,4 @@ dist
 .vscode/
 
 # Database
-database.db
+*.db
