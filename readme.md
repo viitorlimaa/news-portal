@@ -47,7 +47,7 @@ Este projeto expõe uma API REST para consultar e gerenciar conteúdos de um por
 ## Instalação
 
 ```bash
-npm install
+npm ci
 ```
 
 ## Configuração de ambiente
@@ -58,11 +58,30 @@ Crie um arquivo `.env` com base no exemplo:
 copy .env.example .env
 ```
 
+O arquivo `.env` é opcional. Quando ele não existe, os valores padrão são usados.
+
 ## Variáveis de ambiente
 
 ```env
 PORT=5000
 DB_PATH=./database.db
+```
+
+- `PORT`: porta HTTP. Deve ser um número inteiro entre 1 e 65535. O padrão é `5000`.
+- `DB_PATH`: caminho do arquivo SQLite. Caminhos relativos são resolvidos a partir da raiz do projeto. O padrão é `./database.db`.
+
+No PowerShell, as variáveis podem ser definidas para a sessão atual:
+
+```powershell
+$env:PORT = "5001"
+$env:DB_PATH = "./teste.db"
+```
+
+Para removê-las:
+
+```powershell
+Remove-Item Env:PORT
+Remove-Item Env:DB_PATH
 ```
 
 ## Execução em desenvolvimento
@@ -83,11 +102,15 @@ http://localhost:5000
 npm run build
 ```
 
+O build limpa `dist/` e gera o JavaScript em `dist/src/`.
+
 ## Execução em produção
 
 ```bash
 npm start
 ```
+
+O comando inicia `dist/src/program.js`. Execute-o a partir da raiz do projeto, pois o banco e a pasta `migrations/` são resolvidos a partir do diretório atual.
 
 ## Verificação de tipos
 
@@ -179,7 +202,7 @@ Remove uma galeria.
 
 ## Banco de dados
 
-O projeto utiliza SQLite. O banco fica em `database.db` e o sistema deve criar as tabelas necessárias ao iniciar, se ainda não existirem.
+O projeto utiliza SQLite. Por padrão, o banco fica em `database.db`. Ao iniciar, o sistema executa os arquivos `.sql` da pasta `migrations/` que ainda não foram registrados.
 
 ## Licença
 
