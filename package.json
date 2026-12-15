@@ -10,6 +10,7 @@
     "check:diag": "tsc --noEmit --extendedDiagnostics",
     "lint": "eslint .",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.config.mjs",
+    "seed": "tsx infra/seed.ts",
     "prebuild": "rimraf dist",
     "build": "tsc",
     "start": "node dist/src/program.js"

@@ -65,10 +65,12 @@ O arquivo `.env` é opcional. Quando ele não existe, os valores padrão são us
 ```env
 PORT=5000
 DB_PATH=./database.db
+NODE_ENV=development
 ```
 
 - `PORT`: porta HTTP. Deve ser um número inteiro entre 1 e 65535. O padrão é `5000`.
 - `DB_PATH`: caminho do arquivo SQLite. Caminhos relativos são resolvidos a partir da raiz do projeto. O padrão é `./database.db`.
+- `NODE_ENV`: controla o seed. O seed só aceita `development` e é bloqueado em `production`.
 
 No PowerShell, as variáveis podem ser definidas para a sessão atual:
 
@@ -111,6 +113,14 @@ npm start
 ```
 
 O comando inicia `dist/src/program.js`. Execute-o a partir da raiz do projeto, pois o banco e a pasta `migrations/` são resolvidos a partir do diretório atual.
+
+## Seed de desenvolvimento
+
+```bash
+npm run seed
+```
+
+O seed usa o `DB_PATH` configurado, executa as migrations antes de inserir dados e atualiza os registros com IDs fixos de forma idempotente. Ele valida todas as URLs como HTTPS e não pode ser executado com `NODE_ENV=production`.
 
 ## Verificação de tipos
 
