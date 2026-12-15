@@ -29,7 +29,7 @@ export const PodcastsRepository = {
 
   countAll(): number {
     const result = database
-      .prepare("SELECT COUNT(*) as total FROM podcasts")
+      .prepare("SELECT COUNT(*) as total FROM podcasts WHERE ativo = 1")
       .get() as { total: number };
     return result.total;
   },
@@ -37,7 +37,12 @@ export const PodcastsRepository = {
   findAll(page: number, qtd: number): Podcasts[] {
     const offset = page * qtd - qtd;
     const raw = database
-      .prepare("SELECT * FROM podcasts LIMIT ? OFFSET ?")
+      .prepare(`
+        SELECT * FROM podcasts
+        WHERE ativo = 1
+        ORDER BY dataPublicacao DESC, id DESC
+        LIMIT ? OFFSET ?
+      `)
       .all(qtd, offset);
     return podcastsSchema.array().parse(raw);
   },

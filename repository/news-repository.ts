@@ -27,7 +27,7 @@ export const NewsRepository = {
 
   countAll(): number {
     const result = database
-      .prepare("SELECT COUNT(*) as total FROM news")
+      .prepare("SELECT COUNT(*) as total FROM news WHERE ativo = 1")
       .get() as { total: number };
     return result.total;
   },
@@ -35,7 +35,12 @@ export const NewsRepository = {
   findAll(page: number, qtd: number): News[] {
     const offset = page * qtd - qtd;
     const raw = database
-      .prepare("SELECT * FROM news LIMIT ? OFFSET ?")
+      .prepare(`
+        SELECT * FROM news
+        WHERE ativo = 1
+        ORDER BY dataPublicacao DESC, id DESC
+        LIMIT ? OFFSET ?
+      `)
       .all(qtd, offset);
     return newsSchema.array().parse(raw);
   },
