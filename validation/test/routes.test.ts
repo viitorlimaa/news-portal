@@ -3,6 +3,24 @@ import "../../shared/container.js";
 import startup from "../../src/startup.js";
 
 describe("rotas HTTP", () => {
+  const createNews = async (
+    titulo: string,
+    dataPublicacao: string,
+    ativo: boolean,
+  ) => request(startup.app)
+    .post("/api/v1/news")
+    .send({
+      titulo,
+      chapeu: "Teste",
+      texto: "Texto de teste",
+      autor: "Redacao",
+      imagem: "https://example.com/imagem.jpg",
+      dataPublicacao,
+      tags: "teste",
+      link: "https://example.com/noticia",
+      ativo,
+    });
+
   it("lista noticias com paginacao valida", async () => {
     const response = await request(startup.app).get("/api/v1/news/1/1");
 
@@ -24,5 +42,43 @@ describe("rotas HTTP", () => {
     const response = await request(startup.app).get("/api/v1/news/999999999");
 
     expect(response.status).toBe(404);
+  });
+
+  it("lista apenas noticias ativas em ordem de data e id", async () => {
+    const inactive = await createNews(
+      "Inativa",
+      "2026-12-15T12:00:00.000Z",
+      false,
+    );
+    await createNews(
+      "Mais antiga",
+      "2026-12-14T10:00:00.000Z",
+      true,
+    );
+    await createNews(
+      "Mais nova",
+      "2026-12-15T10:00:00.000Z",
+      true,
+    );
+    await createNews(
+      "Empate maior id",
+      "2026-12-15T10:00:00.000Z",
+      true,
+    );
+
+    expect(inactive.status).toBe(201);
+
+    const listResponse = await request(startup.app).get("/api/v1/news/1/50");
+
+    expect(listResponse.status).toBe(200);
+    expect(listResponse.body.result.Total).toBe(3);
+    expect(listResponse.body.result.Data.map(
+      (item: { titulo: string }) => item.titulo,
+    )).toEqual(["Empate maior id", "Mais nova", "Mais antiga"]);
+
+    const inactiveDetail = await request(startup.app)
+      .get(`/api/v1/news/${inactive.body.result.id}`);
+
+    expect(inactiveDetail.status).toBe(200);
   });
 });
