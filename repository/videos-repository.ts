@@ -29,7 +29,7 @@ export const videosRepository = {
 
   countAll(): number {
     const result = database
-      .prepare("SELECT COUNT(*) as total FROM videos")
+      .prepare("SELECT COUNT(*) as total FROM videos WHERE ativo = 1")
       .get() as { total: number };
     return result.total;
   },
@@ -37,7 +37,12 @@ export const videosRepository = {
   findAll(page: number, qtd: number): Videos[] {
     const offset = page * qtd - qtd;
     const raw = database
-      .prepare("SELECT * FROM videos LIMIT ? OFFSET ?")
+      .prepare(`
+        SELECT * FROM videos
+        WHERE ativo = 1
+        ORDER BY dataPublicacao DESC, id DESC
+        LIMIT ? OFFSET ?
+      `)
       .all(qtd, offset);
     return videosSchema.array().parse(raw);
   },

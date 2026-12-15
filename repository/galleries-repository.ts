@@ -64,7 +64,7 @@ export const galleriesRepository = {
 
   countAll(): number {
     const result = db
-      .prepare("SELECT COUNT(*) as total FROM galerias")
+      .prepare("SELECT COUNT(*) as total FROM galerias WHERE ativo = 1")
       .get() as { total: number };
     return result.total;
   },
@@ -72,7 +72,12 @@ export const galleriesRepository = {
   findAll(page: number, qtd: number): Galleries[] {
     const offset = page * qtd - qtd;
     const galleries = db
-      .prepare("SELECT * FROM galerias LIMIT ? OFFSET ?")
+      .prepare(`
+        SELECT * FROM galerias
+        WHERE ativo = 1
+        ORDER BY dataPublicacao DESC, id DESC
+        LIMIT ? OFFSET ?
+      `)
       .all(qtd, offset) as Array<Galleries & { fotos?: unknown }>;
 
     return galleries.map((gallery) => mapGalleries(gallery));
