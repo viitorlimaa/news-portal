@@ -8,17 +8,17 @@ import { podcastsSchema, type Podcasts } from "../validation/podcasts-schema.js"
 
 export class PodcastsService implements IPodcastsService {
   async create(input: PodcastsInput): Promise<Podcasts> {
-    return PodcastsRepository.create(input);
+    return await PodcastsRepository.create(input);
   }
 
   async delete(id: string): Promise<void> {
-    if (!PodcastsRepository.delete(id)) {
+    if (!await PodcastsRepository.delete(id)) {
       throw new HttpError(404, `Podcast ${id} não encontrado`);
     }
   }
 
   async get(_id: string): Promise<Podcasts> {
-    const result = PodcastsRepository.findById(_id);
+    const result = await PodcastsRepository.findById(_id);
     if (!result) throw new HttpError(404, `Podcast ${_id} não encontrado`);
     return result;
   }
@@ -27,8 +27,12 @@ export class PodcastsService implements IPodcastsService {
     const result = new Result<Podcasts>();
     result.Page = page;
     result.Qtd = qtd;
-    result.Total = PodcastsRepository.countAll();
-    result.Data = PodcastsRepository.findAll(page, qtd);
+    const [total, data] = await Promise.all([
+      PodcastsRepository.countAll(),
+      PodcastsRepository.findAll(page, qtd),
+    ]);
+    result.Total = total;
+    result.Data = data;
     return resultSchema(podcastsSchema).parse(result);
   }
 }

@@ -8,17 +8,17 @@ import { videosSchema, type Videos } from "../validation/videos-schema.js";
 
 export class VideosService implements IVideosService {
   async create(input: VideosInput): Promise<Videos> {
-    return videosRepository.create(input);
+    return await videosRepository.create(input);
   }
 
   async delete(id: string): Promise<void> {
-    if (!videosRepository.delete(id)) {
+    if (!await videosRepository.delete(id)) {
       throw new HttpError(404, `Vídeo ${id} não encontrado`);
     }
   }
 
   async get(_id: string): Promise<Videos> {
-    const result = videosRepository.findById(_id);
+    const result = await videosRepository.findById(_id);
     if (!result) throw new HttpError(404, `Vídeo ${_id} não encontrado`);
     return result;
   }
@@ -26,8 +26,12 @@ export class VideosService implements IVideosService {
     const result = new Result<Videos>();
     result.Page = page;
     result.Qtd = qtd;
-    result.Total = videosRepository.countAll();
-    result.Data = videosRepository.findAll(page, qtd);
+    const [total, data] = await Promise.all([
+      videosRepository.countAll(),
+      videosRepository.findAll(page, qtd),
+    ]);
+    result.Total = total;
+    result.Data = data;
     return resultSchema(videosSchema).parse(result);
   }
 }

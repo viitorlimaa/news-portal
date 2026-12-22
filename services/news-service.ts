@@ -8,17 +8,17 @@ import { newsSchema, type News } from "../validation/news-schema.js";
 
 export class NewsService implements INewsService {
   async create(input: NewsInput): Promise<News> {
-    return NewsRepository.create(input);
+    return await NewsRepository.create(input);
   }
 
   async delete(id: string): Promise<void> {
-    if (!NewsRepository.delete(id)) {
+    if (!await NewsRepository.delete(id)) {
       throw new HttpError(404, `Notícia ${id} não encontrada`);
     }
   }
 
   async get(_id: string): Promise<News> {
-    const result = NewsRepository.findById(_id);
+    const result = await NewsRepository.findById(_id);
     if (!result) throw new HttpError(404, `Notícia ${_id} não encontrada`);
     return result;
   }
@@ -27,8 +27,12 @@ export class NewsService implements INewsService {
     const result = new Result<News>();
     result.Page = page;
     result.Qtd = qtd;
-    result.Total = NewsRepository.countAll();
-    result.Data = NewsRepository.findAll(page, qtd);
+    const [total, data] = await Promise.all([
+      NewsRepository.countAll(),
+      NewsRepository.findAll(page, qtd),
+    ]);
+    result.Total = total;
+    result.Data = data;
     return resultSchema(newsSchema).parse(result);
   }
 }
