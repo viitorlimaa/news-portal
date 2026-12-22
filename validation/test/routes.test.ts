@@ -1,8 +1,17 @@
 import request from "supertest";
 import "../../shared/container.js";
 import startup from "../../src/startup.js";
+import db from "../../infra/db.js";
 
 describe("rotas HTTP", () => {
+  beforeEach(async () => {
+    await db.query("TRUNCATE news, videos, podcasts, galerias RESTART IDENTITY CASCADE");
+  });
+
+  afterAll(async () => {
+    await db.end();
+  });
+
   const createNews = async (
     titulo: string,
     dataPublicacao: string,

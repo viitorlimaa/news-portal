@@ -3,83 +3,49 @@ import { galleriesSchema, type Galleries } from "../validation/galleries-schema.
 import type { GalleriesInput } from "../validation/input-schemas.js";
 import { picturesSchema, type Pictures } from "../validation/pictures-schema.js";
 
-function mapGalleriesPictures(rawValue: unknown): Pictures[] {
-  if (typeof rawValue !== "string") return [];
-
-  const parsed = JSON.parse(rawValue) as unknown;
-  if (!Array.isArray(parsed)) {
-    throw new Error("O campo fotos da galeria deve ser um array JSON");
+function mapPictures(value: unknown): Pictures[] {
+  if (typeof value === "string") {
+    try { value = JSON.parse(value) as unknown; }
+    catch { throw new Error("O campo fotos da galeria contém JSON inválido"); }
   }
-
-  return parsed.map((item) => {
-    if (typeof item === "string") {
-      return picturesSchema.parse({
-        thumb: item,
-        thumbNail: item,
-        credito: "",
-        legenda: "",
-      });
-    }
-
-    return picturesSchema.parse(item);
-  });
+  if (value == null) return [];
+  if (!Array.isArray(value)) throw new Error("O campo fotos da galeria deve ser um array JSON");
+  return value.map((item: unknown) => picturesSchema.parse(
+    typeof item === "string" ? { thumb: item, thumbNail: item, credito: "", legenda: "" } : item,
+  ));
 }
 
-function mapGalleries(gallery: Galleries & { fotos?: unknown }): Galleries {
-  const { fotos, ...data } = gallery;
-  return galleriesSchema.parse({
-    ...data,
-    pictures: mapGalleriesPictures(fotos),
-  });
+function mapGallery(row: Record<string, unknown>): Galleries {
+  const { fotos, ...data } = row;
+  return galleriesSchema.parse({ ...data, pictures: mapPictures(fotos) });
 }
 
 export const galleriesRepository = {
-  create(input: GalleriesInput): Galleries {
-    const result = db.prepare(`
-      INSERT INTO galerias
-        (titulo, texto, imagem, link, dataPublicacao, tags, ativo, fotos)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      input.titulo, input.texto, input.imagem, input.link,
-      input.dataPublicacao.toISOString(), input.tags, input.ativo ? 1 : 0,
-      JSON.stringify(input.pictures),
+  async create(input: GalleriesInput): Promise<Galleries> {
+    const { rows } = await db.query(
+      `INSERT INTO galerias (titulo, texto, imagem, link, "dataPublicacao", tags, ativo, fotos)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING *`,
+      [input.titulo, input.texto, input.imagem, input.link, input.dataPublicacao, input.tags, input.ativo, JSON.stringify(input.pictures)],
     );
-    // A leitura posterior garante que fotos serializadas e campos do banco passem pelo schema.
-    const raw = db.prepare("SELECT * FROM galerias WHERE id = ?").get(result.lastInsertRowid) as Galleries & { fotos?: unknown };
-    return mapGalleries(raw);
+    return mapGallery(rows[0] as Record<string, unknown>);
   },
-
-  delete(id: string): boolean {
-    return db.prepare("DELETE FROM galerias WHERE id = ?").run(id).changes > 0;
+  async delete(id: string): Promise<boolean> {
+    const result = await db.query("DELETE FROM galerias WHERE id = $1", [id]);
+    return (result.rowCount ?? 0) > 0;
   },
-
-  findById(id: string): Galleries | undefined {
-    const gallery = db
-      .prepare("SELECT * FROM galerias WHERE id = ?")
-      .get(id) as (Galleries & { fotos?: unknown }) | undefined;
-    if (!gallery) return undefined;
-
-    return mapGalleries(gallery);
+  async findById(id: string): Promise<Galleries | undefined> {
+    const { rows } = await db.query("SELECT * FROM galerias WHERE id = $1", [id]);
+    return rows[0] ? mapGallery(rows[0] as Record<string, unknown>) : undefined;
   },
-
-  countAll(): number {
-    const result = db
-      .prepare("SELECT COUNT(*) as total FROM galerias WHERE ativo = 1")
-      .get() as { total: number };
-    return result.total;
+  async countAll(): Promise<number> {
+    const { rows } = await db.query("SELECT COUNT(*)::int AS total FROM galerias WHERE ativo = TRUE");
+    return rows[0].total as number;
   },
-
-  findAll(page: number, qtd: number): Galleries[] {
-    const offset = page * qtd - qtd;
-    const galleries = db
-      .prepare(`
-        SELECT * FROM galerias
-        WHERE ativo = 1
-        ORDER BY dataPublicacao DESC, id DESC
-        LIMIT ? OFFSET ?
-      `)
-      .all(qtd, offset) as Array<Galleries & { fotos?: unknown }>;
-
-    return galleries.map((gallery) => mapGalleries(gallery));
+  async findAll(page: number, qtd: number): Promise<Galleries[]> {
+    const { rows } = await db.query(
+      `SELECT * FROM galerias WHERE ativo = TRUE ORDER BY "dataPublicacao" DESC, id DESC LIMIT $1 OFFSET $2`,
+      [qtd, page * qtd - qtd],
+    );
+    return rows.map((row) => mapGallery(row as Record<string, unknown>));
   },
 };

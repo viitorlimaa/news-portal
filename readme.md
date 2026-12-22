@@ -4,7 +4,7 @@ Backend em TypeScript para consulta e gestão de notícias, vídeos, podcasts e 
 
 ## Descrição
 
-Este projeto expõe uma API REST para consultar e gerenciar conteúdos de um portal de notícias. Ele foi desenvolvido com Node.js, Express e SQLite, com validação de entradas utilizando Zod.
+Este projeto expõe uma API REST para consultar e gerenciar conteúdos de um portal de notícias. Ele foi desenvolvido com Node.js, Express e PostgreSQL, com validação de entradas utilizando Zod.
 
 ## Funcionalidades
 
@@ -31,8 +31,8 @@ Este projeto expõe uma API REST para consultar e gerenciar conteúdos de um por
 - TypeScript
 - Node.js
 - Express
-- SQLite
-- better-sqlite3
+- PostgreSQL (Neon)
+- pg
 - Zod
 - tsyringe
 - reflect-metadata
@@ -64,26 +64,26 @@ O arquivo `.env` é opcional. Quando ele não existe, os valores padrão são us
 
 ```env
 PORT=5000
-DB_PATH=./database.db
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
 NODE_ENV=development
 ```
 
 - `PORT`: porta HTTP. Deve ser um número inteiro entre 1 e 65535. O padrão é `5000`.
-- `DB_PATH`: caminho do arquivo SQLite. Caminhos relativos são resolvidos a partir da raiz do projeto. O padrão é `./database.db`.
+- `DATABASE_URL`: URL de conexão PostgreSQL. Configure o valor real somente nos segredos do ambiente local e do Render.
 - `NODE_ENV`: controla o seed. O seed só aceita `development` e é bloqueado em `production`.
 
 No PowerShell, as variáveis podem ser definidas para a sessão atual:
 
 ```powershell
 $env:PORT = "5001"
-$env:DB_PATH = "./teste.db"
+$env:DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/news_portal"
 ```
 
 Para removê-las:
 
 ```powershell
 Remove-Item Env:PORT
-Remove-Item Env:DB_PATH
+Remove-Item Env:DATABASE_URL
 ```
 
 ## Execução em desenvolvimento
@@ -112,7 +112,7 @@ O build limpa `dist/` e gera o JavaScript em `dist/src/`.
 npm start
 ```
 
-O comando inicia `dist/src/program.js`. Execute-o a partir da raiz do projeto, pois o banco e a pasta `migrations/` são resolvidos a partir do diretório atual.
+O comando inicia `dist/src/program.js`. Execute-o a partir da raiz do projeto, pois a pasta `migrations/` é resolvida a partir do diretório atual.
 
 ## Seed de desenvolvimento
 
@@ -120,7 +120,7 @@ O comando inicia `dist/src/program.js`. Execute-o a partir da raiz do projeto, p
 npm run seed
 ```
 
-O seed usa o `DB_PATH` configurado, executa as migrations antes de inserir dados e atualiza os registros com IDs fixos de forma idempotente. Ele valida todas as URLs como HTTPS e não pode ser executado com `NODE_ENV=production`.
+O seed usa o `DATABASE_URL` configurado, executa as migrations antes de inserir dados e atualiza os registros com IDs fixos de forma idempotente. Ele valida todas as URLs como HTTPS e não pode ser executado com `NODE_ENV=production`. Não configure o comando de seed como comando de inicialização do Render.
 
 ## Verificação de tipos
 
@@ -212,7 +212,20 @@ Remove uma galeria.
 
 ## Banco de dados
 
-O projeto utiliza SQLite. Por padrão, o banco fica em `database.db`. Ao iniciar, o sistema executa os arquivos `.sql` da pasta `migrations/` que ainda não foram registrados.
+O projeto utiliza PostgreSQL. Ao iniciar, o sistema executa uma vez os arquivos numerados `.sql` da pasta `migrations/` que ainda não foram registrados. As migrations são serializadas com advisory lock e cada arquivo roda em transação.
+
+### Neon e Render
+
+1. Copie a URL de conexão PostgreSQL do Neon e adicione-a ao serviço Web Service do Render como variável secreta `DATABASE_URL`.
+2. Configure `NODE_ENV=production` no Render. Não inclua a URL no repositório nem em logs.
+3. Use `npm ci` como build command e `npm start` como start command. O startup aplica migrations antes de iniciar o servidor.
+4. Não é necessário Persistent Disk; os dados ficam no banco Neon.
+
+As rotas de escrita permanecem acessíveis conforme o contrato atual da API. Configure os controles de acesso antes de expor endpoints administrativos publicamente.
+
+### Testes de integração
+
+Os testes de rotas precisam de um PostgreSQL exclusivo para testes. Inicie a configuração local com `docker compose up -d postgres` e use `postgres://postgres:postgres@127.0.0.1:5432/news_portal_test` como `DATABASE_URL`. O conjunto de rotas limpa as tabelas antes de cada teste.
 
 ## Licença
 

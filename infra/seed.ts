@@ -206,92 +206,52 @@ async function runSeed(): Promise<void> {
   assertUniqueIds(validatedData.podcasts, "podcasts");
   assertUniqueIds(validatedData.galleries, "galerias");
 
-  const { default: db } = await import("./db.js");
+  const { default: db, withTransaction } = await import("./db.js");
 
   try {
-    const upsertNews = db.prepare(`
-      INSERT INTO news
-        (id, titulo, chapeu, texto, autor, imagem, dataPublicacao, tags, link, ativo)
-      VALUES
-        (@id, @titulo, @chapeu, @texto, @autor, @imagem, @dataPublicacao, @tags, @link, @ativo)
-      ON CONFLICT(id) DO UPDATE SET
-        titulo = excluded.titulo,
-        chapeu = excluded.chapeu,
-        texto = excluded.texto,
-        autor = excluded.autor,
-        imagem = excluded.imagem,
-        dataPublicacao = excluded.dataPublicacao,
-        tags = excluded.tags,
-        link = excluded.link,
-        ativo = excluded.ativo
-    `);
-
-    const upsertVideos = db.prepare(`
-      INSERT INTO videos
-        (id, titulo, texto, imagem, duracao, url, link, dataPublicacao, tags, ativo)
-      VALUES
-        (@id, @titulo, @texto, @imagem, @duracao, @url, @link, @dataPublicacao, @tags, @ativo)
-      ON CONFLICT(id) DO UPDATE SET
-        titulo = excluded.titulo,
-        texto = excluded.texto,
-        imagem = excluded.imagem,
-        duracao = excluded.duracao,
-        url = excluded.url,
-        link = excluded.link,
-        dataPublicacao = excluded.dataPublicacao,
-        tags = excluded.tags,
-        ativo = excluded.ativo
-    `);
-
-    const upsertPodcasts = db.prepare(`
-      INSERT INTO podcasts
-        (id, titulo, texto, imagem, url, duracao, dataPublicacao, tags, link, ativo)
-      VALUES
-        (@id, @titulo, @texto, @imagem, @url, @duracao, @dataPublicacao, @tags, @link, @ativo)
-      ON CONFLICT(id) DO UPDATE SET
-        titulo = excluded.titulo,
-        texto = excluded.texto,
-        imagem = excluded.imagem,
-        url = excluded.url,
-        duracao = excluded.duracao,
-        dataPublicacao = excluded.dataPublicacao,
-        tags = excluded.tags,
-        link = excluded.link,
-        ativo = excluded.ativo
-    `);
-
-    const upsertGalleries = db.prepare(`
-      INSERT INTO galerias
-        (id, titulo, texto, imagem, link, dataPublicacao, tags, ativo, fotos)
-      VALUES
-        (@id, @titulo, @texto, @imagem, @link, @dataPublicacao, @tags, @ativo, @fotos)
-      ON CONFLICT(id) DO UPDATE SET
-        titulo = excluded.titulo,
-        texto = excluded.texto,
-        imagem = excluded.imagem,
-        link = excluded.link,
-        dataPublicacao = excluded.dataPublicacao,
-        tags = excluded.tags,
-        ativo = excluded.ativo,
-        fotos = excluded.fotos
-    `);
-
-    const executeSeed = db.transaction(() => {
-      for (const item of validatedData.news) upsertNews.run(item);
-      for (const item of validatedData.videos) upsertVideos.run(item);
-      for (const item of validatedData.podcasts) upsertPodcasts.run(item);
-      for (const item of validatedData.galleries) {
-        upsertGalleries.run({
-          ...item,
-          fotos: JSON.stringify(item.pictures),
-        });
+    await withTransaction(async (client) => {
+      for (const item of validatedData.news) await client.query(
+        `INSERT INTO news (id, titulo, chapeu, texto, autor, imagem, "dataPublicacao", tags, link, ativo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (id) DO UPDATE SET titulo=EXCLUDED.titulo, chapeu=EXCLUDED.chapeu,
+         texto=EXCLUDED.texto, autor=EXCLUDED.autor, imagem=EXCLUDED.imagem,
+         "dataPublicacao"=EXCLUDED."dataPublicacao", tags=EXCLUDED.tags, link=EXCLUDED.link, ativo=EXCLUDED.ativo`,
+        [item.id, item.titulo, item.chapeu, item.texto, item.autor, item.imagem, item.dataPublicacao, item.tags, item.link, item.ativo === 1],
+      );
+      for (const item of validatedData.videos) await client.query(
+        `INSERT INTO videos (id, titulo, texto, imagem, duracao, url, link, "dataPublicacao", tags, ativo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (id) DO UPDATE SET titulo=EXCLUDED.titulo, texto=EXCLUDED.texto,
+         imagem=EXCLUDED.imagem, duracao=EXCLUDED.duracao, url=EXCLUDED.url, link=EXCLUDED.link,
+         "dataPublicacao"=EXCLUDED."dataPublicacao", tags=EXCLUDED.tags, ativo=EXCLUDED.ativo`,
+        [item.id, item.titulo, item.texto, item.imagem, item.duracao, item.url, item.link, item.dataPublicacao, item.tags, item.ativo === 1],
+      );
+      for (const item of validatedData.podcasts) await client.query(
+        `INSERT INTO podcasts (id, titulo, texto, imagem, url, duracao, "dataPublicacao", tags, link, ativo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (id) DO UPDATE SET titulo=EXCLUDED.titulo, texto=EXCLUDED.texto,
+         imagem=EXCLUDED.imagem, url=EXCLUDED.url, duracao=EXCLUDED.duracao,
+         "dataPublicacao"=EXCLUDED."dataPublicacao", tags=EXCLUDED.tags, link=EXCLUDED.link, ativo=EXCLUDED.ativo`,
+        [item.id, item.titulo, item.texto, item.imagem, item.url, item.duracao, item.dataPublicacao, item.tags, item.link, item.ativo === 1],
+      );
+      for (const item of validatedData.galleries) await client.query(
+        `INSERT INTO galerias (id, titulo, texto, imagem, link, "dataPublicacao", tags, ativo, fotos)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+         ON CONFLICT (id) DO UPDATE SET titulo=EXCLUDED.titulo, texto=EXCLUDED.texto,
+         imagem=EXCLUDED.imagem, link=EXCLUDED.link, "dataPublicacao"=EXCLUDED."dataPublicacao",
+         tags=EXCLUDED.tags, ativo=EXCLUDED.ativo, fotos=EXCLUDED.fotos`,
+        [item.id, item.titulo, item.texto, item.imagem, item.link, item.dataPublicacao, item.tags, item.ativo === 1, JSON.stringify(item.pictures)],
+      );
+      for (const table of ["news", "videos", "podcasts", "galerias"]) {
+        await client.query(
+          `SELECT setval(pg_get_serial_sequence($1, 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM ${table}`,
+          [table],
+        );
       }
     });
-
-    executeSeed();
     console.log("Seed executado com sucesso!");
   } finally {
-    db.close();
+    await db.end();
   }
 }
 
