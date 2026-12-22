@@ -58,7 +58,7 @@ Crie um arquivo `.env` com base no exemplo:
 copy .env.example .env
 ```
 
-O arquivo `.env` é opcional. Quando ele não existe, os valores padrão são usados.
+`PORT` e `NODE_ENV` têm padrões. `DATABASE_URL` é obrigatória para conectar ao PostgreSQL; sem ela, a aplicação encerra com erro de configuração.
 
 ## Variáveis de ambiente
 
