@@ -3,6 +3,9 @@ import "../../shared/container.js";
 import startup from "../../src/startup.js";
 import db from "../../infra/db.js";
 
+const ADMIN_API_KEY = "test-admin-key-at-least-32-characters";
+const authorization = `Bearer ${ADMIN_API_KEY}`;
+
 describe("rotas HTTP", () => {
   beforeEach(async () => {
     await db.query("TRUNCATE news, videos, podcasts, galerias RESTART IDENTITY CASCADE");
@@ -19,6 +22,7 @@ describe("rotas HTTP", () => {
     link = `https://example.com/noticia/${encodeURIComponent(titulo)}`,
   ) => request(startup.app)
     .post("/api/v1/news")
+    .set("Authorization", authorization)
     .send({
       titulo,
       chapeu: "Teste",
@@ -43,6 +47,7 @@ describe("rotas HTTP", () => {
   it("bloqueia um corpo invalido ao criar noticia", async () => {
     const response = await request(startup.app)
       .post("/api/v1/news")
+      .set("Authorization", authorization)
       .send({ titulo: "" });
 
     expect(response.status).toBe(400);
@@ -110,5 +115,150 @@ describe("rotas HTTP", () => {
       .get(`/api/v1/news/${inactive.body.result.id}`);
 
     expect(inactiveDetail.status).toBe(200);
+  });
+
+  it.each([
+    ["notícias", "/api/v1/news", "news", {
+      titulo: "Notícia protegida",
+      texto: "Texto protegido",
+      imagem: "https://example.com/noticia.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/noticia/protegida",
+      ativo: true,
+      chapeu: "Teste",
+      autor: "Redacao",
+    }],
+    ["vídeos", "/api/v1/videos", "videos", {
+      titulo: "Vídeo protegido",
+      texto: "Texto protegido",
+      imagem: "https://example.com/video.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/video/protegido",
+      ativo: true,
+      url: "https://example.com/video.mp4",
+      duracao: "10:00",
+    }],
+    ["podcasts", "/api/v1/podcasts", "podcasts", {
+      titulo: "Podcast protegido",
+      texto: "Texto protegido",
+      imagem: "https://example.com/podcast.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/podcast/protegido",
+      ativo: true,
+      url: "https://example.com/podcast.mp3",
+      duracao: "20:00",
+    }],
+    ["galerias", "/api/v1/galleries", "galerias", {
+      titulo: "Galeria protegida",
+      texto: "Texto protegido",
+      imagem: "https://example.com/galeria.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/galeria/protegida",
+      ativo: true,
+      pictures: [{
+        thumb: "https://example.com/thumb.jpg",
+        thumbNail: "https://example.com/thumbnail.jpg",
+        credito: "Teste",
+        legenda: "Legenda",
+      }],
+    }],
+  ])("protege o POST de %s", async (_name, route, table, body) => {
+    const withoutKey = await request(startup.app).post(route).send(body);
+    const withWrongKey = await request(startup.app)
+      .post(route)
+      .set("Authorization", "Bearer chave-incorreta")
+      .send(body);
+
+    expect(withoutKey.status).toBe(401);
+    expect(withWrongKey.status).toBe(401);
+
+    const count = await db.query(`SELECT COUNT(*)::int AS count FROM ${table}`);
+    expect(count.rows[0].count).toBe(0);
+
+    const withKey = await request(startup.app)
+      .post(route)
+      .set("Authorization", authorization)
+      .send(body);
+
+    expect(withKey.status).toBe(201);
+  });
+
+  it.each([
+    ["notícias", "/api/v1/news", "news", {
+      titulo: "Excluir notícia",
+      texto: "Texto protegido",
+      imagem: "https://example.com/excluir-noticia.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/excluir/noticia",
+      ativo: true,
+      chapeu: "Teste",
+      autor: "Redacao",
+    }],
+    ["vídeos", "/api/v1/videos", "videos", {
+      titulo: "Excluir vídeo",
+      texto: "Texto protegido",
+      imagem: "https://example.com/excluir-video.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/excluir/video",
+      ativo: true,
+      url: "https://example.com/excluir.mp4",
+      duracao: "10:00",
+    }],
+    ["podcasts", "/api/v1/podcasts", "podcasts", {
+      titulo: "Excluir podcast",
+      texto: "Texto protegido",
+      imagem: "https://example.com/excluir-podcast.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/excluir/podcast",
+      ativo: true,
+      url: "https://example.com/excluir.mp3",
+      duracao: "20:00",
+    }],
+    ["galerias", "/api/v1/galleries", "galerias", {
+      titulo: "Excluir galeria",
+      texto: "Texto protegido",
+      imagem: "https://example.com/excluir-galeria.jpg",
+      dataPublicacao: "2026-12-15T12:00:00.000Z",
+      tags: "teste",
+      link: "https://example.com/excluir/galeria",
+      ativo: true,
+      pictures: [{
+        thumb: "https://example.com/excluir-thumb.jpg",
+        thumbNail: "https://example.com/excluir-thumbnail.jpg",
+        credito: "Teste",
+        legenda: "Legenda",
+      }],
+    }],
+  ])("protege o DELETE de %s", async (_name, route, table, body) => {
+    const created = await request(startup.app)
+      .post(route)
+      .set("Authorization", authorization)
+      .send(body);
+    expect(created.status).toBe(201);
+
+    const id = created.body.result.id;
+    const withoutKey = await request(startup.app).delete(`${route}/${id}`);
+    const withWrongKey = await request(startup.app)
+      .delete(`${route}/${id}`)
+      .set("Authorization", "Bearer chave-incorreta");
+
+    expect(withoutKey.status).toBe(401);
+    expect(withWrongKey.status).toBe(401);
+
+    const count = await db.query(`SELECT COUNT(*)::int AS count FROM ${table}`);
+    expect(count.rows[0].count).toBe(1);
+
+    const withKey = await request(startup.app)
+      .delete(`${route}/${id}`)
+      .set("Authorization", authorization);
+
+    expect(withKey.status).toBe(204);
   });
 });

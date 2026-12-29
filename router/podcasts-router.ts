@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import express from "express";
 import { container } from "tsyringe";
 import PodcastsController from "../controllers/podcasts-controller.js";
+import { requireAdmin } from "../shared/require-admin.js";
 
 const podcastsRouter = express.Router();
 
@@ -12,7 +13,7 @@ podcastsRouter
     return podcasts.get(req, res);
   });
 
-podcastsRouter.post("/api/v1/podcasts", (req: Request, res: Response) => {
+podcastsRouter.post("/api/v1/podcasts", requireAdmin, (req: Request, res: Response) => {
   const podcasts = container.resolve(PodcastsController);
   return podcasts.create(req, res);
 });
@@ -24,7 +25,7 @@ podcastsRouter
     return podcasts.getById(req, res);
   });
 
-podcastsRouter.delete("/api/v1/podcasts/:id", (req: Request, res: Response) => {
+podcastsRouter.delete("/api/v1/podcasts/:id", requireAdmin, (req: Request, res: Response) => {
   const podcasts = container.resolve(PodcastsController);
   return podcasts.delete(req, res);
 });
