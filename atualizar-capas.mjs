@@ -2,11 +2,12 @@
 import "dotenv/config";
 import pg from "pg";
 import { readFile, writeFile } from "node:fs/promises";
-import { editorialImage, findCollisions, galleryImage, supportedImage } from "./scripts/cover-helpers.mjs";
+import { coverIdentity, editorialImage, findCollisions, galleryImages, supportedImage } from "./scripts/cover-helpers.mjs";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL não está configurada.");
 
 const hosts = JSON.parse(await readFile(new URL("./scripts/allowed-image-hosts.json", import.meta.url), "utf8"));
+const overrides = JSON.parse(await readFile(new URL("./scripts/cover-overrides.json", import.meta.url), "utf8"));
 const apply = process.argv.includes("--apply");
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const targets = { news: [4, 5, 8, 9, 11], galerias: [2, 3] };
@@ -47,8 +48,20 @@ async function main() {
   const issues = [];
   for (const record of selected) {
     try {
-      const candidate = record.table === "news"
-        ? await articleImage(record.link) : galleryImage(record.fotos);
+      const key = record.table + "/" + record.id;
+      let candidate;
+      if (Object.hasOwn(overrides, key)) {
+        candidate = overrides[key];
+      } else if (record.table === "news") {
+        candidate = await articleImage(record.link);
+      } else {
+        const occupied = new Set([
+          ...records.filter((row) => row.table + "/" + row.id !== key).map((row) => coverIdentity(row.imagem)),
+          ...plans.map((plan) => coverIdentity(plan.newImage)),
+        ]);
+        candidate = galleryImages(record.fotos).find((image) =>
+          supportedImage(image, hosts) && !occupied.has(coverIdentity(image)));
+      }
       const newImage = supportedImage(candidate, hosts);
       if (!newImage) throw new Error("Imagem ausente ou domínio não aceito pela lista do frontend");
       plans.push({ ...record, newImage });
