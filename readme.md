@@ -152,6 +152,17 @@ GROUP BY link HAVING COUNT(*) > 1;
 
 Depois de resolver as duplicatas, reinicie a aplicação para aplicar a migration. Tentativas de criar publicações com links já existentes retornam `409 Conflict`.
 
+## Correção das capas existentes
+
+Use o script de capas para processar apenas notícias 4, 5, 8, 9 e 11 e galerias 2 e 3. Ele usa a imagem editorial encontrada na página original das notícias e a foto principal cadastrada em `fotos` das galerias.
+
+```powershell
+npm run capas
+npm run capas:apply
+```
+
+A primeira execução é uma prévia. Somente `--apply` executa updates em `imagem`; cada update preserva ID e link originais como condições de concorrência. Registros sem imagem adequada são enviados para revisão e não são atualizados.
+
 ## Verificação de tipos
 
 ```bash
