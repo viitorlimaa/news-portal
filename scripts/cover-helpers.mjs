@@ -48,15 +48,35 @@ export function supportedImage(value, hosts) {
   return !url.port && hosts.includes(url.hostname) ? normalized : undefined;
 }
 
-export function galleryImage(fotos) {
+export function galleryImages(fotos) {
   let pictures = fotos;
   if (typeof pictures === "string") {
-    try { pictures = JSON.parse(pictures); } catch { return undefined; }
+    try { pictures = JSON.parse(pictures); } catch { return []; }
   }
-  if (!Array.isArray(pictures)) return undefined;
-  const first = pictures[0];
-  if (!first || typeof first !== "object") return undefined;
-  return imageUrl(first.thumb ?? first.thumbNail);
+  if (!Array.isArray(pictures)) return [];
+  return pictures.flatMap((picture) => {
+    if (!picture || typeof picture !== "object") return [];
+    const image = imageUrl(picture.thumb) ?? imageUrl(picture.thumbNail);
+    return image ? [image] : [];
+  });
+}
+
+export function galleryImage(fotos) {
+  return galleryImages(fotos)[0];
+}
+
+// O Unsplash usa parâmetros de tamanho e corte para a mesma fotografia.
+export function coverIdentity(value) {
+  const normalized = imageUrl(value);
+  if (!normalized) return undefined;
+  const url = new URL(normalized);
+  if (url.hostname === "images.unsplash.com") {
+    for (const key of ["w", "h", "q", "fit", "crop", "auto", "dpr", "fm", "ixid", "ixlib"]) {
+      url.searchParams.delete(key);
+    }
+    url.searchParams.sort();
+  }
+  return url.href;
 }
 
 export function findCollisions(records, plans) {
@@ -65,7 +85,7 @@ export function findCollisions(records, plans) {
   for (const record of records) {
     const key = record.table + "/" + record.id;
     const value = replacements.get(key) ?? record.imagem;
-    const image = imageUrl(value);
+    const image = coverIdentity(value);
     if (!image) continue;
     const keys = images.get(image) ?? [];
     keys.push(key);
