@@ -80,18 +80,6 @@ const newsData = [
     link: "https://www.cnnbrasil.com.br/entretenimento/masterchef-brasil-2025-o-que-esperar-da-estreia-da-nova-edicao-do-reality/",
     ativo: 1,
   },
-  {
-    id: 900004,
-    titulo: "Paola Carosella retorna ao MasterChef Brasil como convidada especial",
-    chapeu: "Nostalgia na cozinha",
-    texto: "Jurada das sete primeiras temporadas, Paola Carosella voltou ao MasterChef Brasil na 12ª edição como convidada.",
-    autor: "CNN Brasil",
-    imagem: "https://picsum.photos/seed/paola-carosella/800/600",
-    dataPublicacao: "2025-05-27T00:00:00.000Z",
-    tags: "masterchef,paola,jurada,band,convidada",
-    link: "https://www.cnnbrasil.com.br/entretenimento/masterchef-brasil-2025-o-que-esperar-da-estreia-da-nova-edicao-do-reality/",
-    ativo: 1,
-  },
 ] as const;
 
 const videosData = [

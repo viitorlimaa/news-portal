@@ -11,9 +11,12 @@
     "lint": "eslint .",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.config.mjs",
     "seed": "tsx infra/seed.ts",
+    "capes": "node atualizar-capas.mjs",
+    "capes:apply": "node atualizar-capas.mjs --apply",
     "prebuild": "rimraf dist",
     "build": "tsc",
-    "start": "node dist/src/program.js"
+    "start": "node dist/src/program.js",
+    "test:covers": "node --test scripts/cover-helpers.test.mjs"
   },
   "keywords": [],
   "author": "",
