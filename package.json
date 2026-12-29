@@ -15,7 +15,8 @@
     "capes:apply": "node atualizar-capas.mjs --apply",
     "prebuild": "rimraf dist",
     "build": "tsc",
-    "start": "node dist/src/program.js"
+    "start": "node dist/src/program.js",
+    "test:covers": "node --test scripts/cover-helpers.test.mjs"
   },
   "keywords": [],
   "author": "",

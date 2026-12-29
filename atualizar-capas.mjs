@@ -1,215 +1,107 @@
+import "dotenv/config";
 import pg from "pg";
+import { readFile, writeFile } from "node:fs/promises";
+import { editorialImage, findCollisions, galleryImage, supportedImage } from "./scripts/cover-helpers.mjs";
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL não está configurada.");
 
-const aplicar = process.argv.includes("--apply");
-const newsIds = new Set([4, 5, 8, 9, 11]);
-const galleryIds = new Set([2, 3]);
-const revisao = [];
+const hosts = JSON.parse(await readFile(new URL("./scripts/allowed-image-hosts.json", import.meta.url), "utf8"));
+const apply = process.argv.includes("--apply");
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const targets = { news: [4, 5, 8, 9, 11], galerias: [2, 3] };
+const tables = ["news", "videos", "podcasts", "galerias"];
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL não está configurada.");
-}
-
-function decodeHtml(value) {
-  return value
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, "\"")
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
-      String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#([0-9]+);/g, (_, decimal) =>
-      String.fromCodePoint(Number.parseInt(decimal, 10)));
-}
-
-function readAttribute(tag, name) {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, "i"));
-  return match ? decodeHtml(match[2].trim()) : undefined;
-}
-
-function resolveHttpsImage(value, baseUrl) {
-  if (!value) return undefined;
-  try {
-    const url = new URL(decodeHtml(value), baseUrl);
-    return url.protocol === "https:" ? url.href : undefined;
-  } catch {
-    return undefined;
+async function readRecords(db) {
+  const records = [];
+  for (const table of tables) {
+    const columns = table === "galerias" ? "fotos" : "NULL AS fotos";
+    const result = await db.query("SELECT id, titulo, link, imagem, " + columns + " FROM " + table + " ORDER BY id");
+    records.push(...result.rows.map((row) => ({ ...row, table })));
   }
+  return records;
 }
 
-async function extractEditorialImage(articleUrl) {
-  if (!articleUrl) return undefined;
+function targetRecords(records) {
+  return Object.entries(targets).flatMap(([table, ids]) => ids.map((id) => {
+    const record = records.find((row) => row.table === table && row.id === id);
+    if (!record) throw new Error("Registro não encontrado: " + table + "/" + id);
+    return record;
+  }));
+}
 
-  const response = await fetch(articleUrl, {
-    headers: {
-      "User-Agent": "NewsPortal/1.0",
-      Accept: "text/html",
-    },
-    signal: AbortSignal.timeout(15_000),
+async function articleImage(link) {
+  if (!link || new URL(link).protocol !== "https:") throw new Error("Link editorial HTTPS inválido");
+  const response = await fetch(link, {
+    headers: { "User-Agent": "NewsPortal/1.0", Accept: "text/html" },
+    signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) {
-    throw new Error(`Página HTTP ${response.status}`);
-  }
-
-  const html = await response.text();
-  const metaTags = [...html.matchAll(/<meta\b[^>]*>/gi)].map((match) => match[0]);
-
-  for (const property of ["og:image", "og:image:url", "twitter:image", "twitter:image:src"]) {
-    const tag = metaTags.find((metaTag) => {
-      const name = readAttribute(metaTag, "property") ?? readAttribute(metaTag, "name");
-      return name?.toLowerCase() === property;
-    });
-    if (!tag) continue;
-
-    const candidate = resolveHttpsImage(
-      readAttribute(tag, "content"),
-      response.url || articleUrl,
-    );
-    if (candidate) return candidate;
-  }
-
-  const imageLink = [...html.matchAll(/<link\b[^>]*>/gi)]
-    .map((match) => match[0])
-    .find((tag) => /rel\s*=\s*(["'])image_src\1/i.test(tag));
-  return imageLink
-    ? resolveHttpsImage(readAttribute(imageLink, "href"), response.url || articleUrl)
-    : undefined;
+  if (!response.ok) throw new Error("Página HTTP " + response.status);
+  return editorialImage(await response.text(), response.url || link);
 }
 
-function parsePictures(value) {
-  if (typeof value === "string") {
+async function main() {
+  const records = await readRecords(pool);
+  const selected = targetRecords(records);
+  const plans = [];
+  const issues = [];
+  for (const record of selected) {
     try {
-      value = JSON.parse(value);
-    } catch {
-      return [];
+      const candidate = record.table === "news"
+        ? await articleImage(record.link) : galleryImage(record.fotos);
+      const newImage = supportedImage(candidate, hosts);
+      if (!newImage) throw new Error("Imagem ausente ou domínio não aceito pela lista do frontend");
+      plans.push({ ...record, newImage });
+    } catch (error) {
+      issues.push(record.table + "/" + record.id + " (" + record.titulo + "): " + error.message);
     }
   }
-  return Array.isArray(value) ? value : [];
-}
+  const collisions = findCollisions(records, plans);
+  for (const [, keys] of collisions) issues.push("Capa repetida após alterações: " + keys.join(", "));
+  for (const plan of plans) {
+    console.log(plan.table + "/" + plan.id + " — " + plan.titulo);
+    console.log("  antiga: " + (plan.imagem ?? "(vazia)"));
+    console.log("  nova:   " + plan.newImage);
+  }
+  if (issues.length) throw new Error("Nenhuma alteração aplicada. Revisar:\n" + issues.join("\n"));
+  if (!apply) {
+    console.log("Prévia concluída. Confira as imagens e execute npm run capas:apply para aplicar.");
+    return;
+  }
 
-function getGalleryCover(fotos) {
-  const first = parsePictures(fotos)[0];
-  if (!first || typeof first !== "object") return undefined;
-  return resolveHttpsImage(first.thumb ?? first.thumbNail, "https://example.com/");
-}
-
-async function updateImage(table, id, link, oldImage, newImage) {
-  console.log(`${aplicar ? "Atualizar" : "Prévia"} ${table} ID ${id}:`);
-  console.log(`  antiga: ${oldImage ?? "(vazia)"}`);
-  console.log(`  nova:   ${newImage}`);
-
-  if (!aplicar) return;
-
-  const result = await pool.query(
-    `UPDATE ${table} SET imagem = $1 WHERE id = $2 AND link IS NOT DISTINCT FROM $3`,
-    [newImage, id, link],
-  );
-  if (result.rowCount !== 1) {
-    throw new Error(`Registro ${table}/${id} mudou durante a atualização.`);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("LOCK TABLE news, videos, podcasts, galerias IN SHARE ROW EXCLUSIVE MODE");
+    const current = await readRecords(client);
+    if (JSON.stringify(targetRecords(current)) !== JSON.stringify(selected)) {
+      throw new Error("Os registros selecionados mudaram. Execute a prévia novamente.");
+    }
+    if (findCollisions(current, plans).length) {
+      throw new Error("Há novas capas repetidas. Execute a prévia novamente.");
+    }
+    const backupPath = "capas-backup-" + Date.now() + ".json";
+    await writeFile(backupPath, JSON.stringify(plans.map(({ table, id, imagem, newImage }) =>
+      ({ table, id, imagem, newImage })), null, 2), { flag: "wx", mode: 0o600 });
+    console.log("Backup das capas anteriores: " + backupPath);
+    for (const plan of plans) {
+      const result = await client.query("UPDATE " + plan.table + " SET imagem = $1 WHERE id = $2", [plan.newImage, plan.id]);
+      if (result.rowCount !== 1) throw new Error("Falha ao atualizar " + plan.table + "/" + plan.id);
+    }
+    await client.query("COMMIT");
+    console.log("Capas atualizadas.");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
 try {
-  const plans = [];
-  const newsResult = await pool.query(
-    "SELECT id, titulo, link, imagem FROM news WHERE id = ANY($1::int[]) ORDER BY id",
-    [[...newsIds]],
-  );
-  const galleryResult = await pool.query(
-    "SELECT id, titulo, link, imagem, fotos FROM galerias WHERE id = ANY($1::int[]) ORDER BY id",
-    [[...galleryIds]],
-  );
-
-  for (const news of newsResult.rows) {
-    try {
-      const image = await extractEditorialImage(news.link);
-      if (!image) {
-        revisao.push(`news ID ${news.id} (${news.titulo}): imagem editorial não encontrada`);
-        continue;
-      }
-      plans.push({
-        table: "news",
-        id: news.id,
-        title: news.titulo,
-        link: news.link,
-        oldImage: news.imagem,
-        newImage: image,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      revisao.push(`news ID ${news.id} (${news.titulo}): ${message}`);
-    }
-  }
-
-  for (const gallery of galleryResult.rows) {
-    try {
-      const image = getGalleryCover(gallery.fotos);
-      if (!image) {
-        revisao.push(`galerias ID ${gallery.id} (${gallery.titulo}): foto principal não encontrada`);
-        continue;
-      }
-      plans.push({
-        table: "galerias",
-        id: gallery.id,
-        title: gallery.titulo,
-        link: gallery.link,
-        oldImage: gallery.imagem,
-        newImage: image,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      revisao.push(`galerias ID ${gallery.id} (${gallery.titulo}): ${message}`);
-    }
-  }
-
-  const foundNewsIds = new Set(newsResult.rows.map((row) => row.id));
-  const foundGalleryIds = new Set(galleryResult.rows.map((row) => row.id));
-  for (const id of newsIds) {
-    if (!foundNewsIds.has(id)) {
-      revisao.push(`news ID ${id}: registro não encontrado`);
-    }
-  }
-  for (const id of galleryIds) {
-    if (!foundGalleryIds.has(id)) {
-      revisao.push(`galerias ID ${id}: registro não encontrado`);
-    }
-  }
-
-  const selectedImages = new Map();
-  for (const plan of plans) {
-    const items = selectedImages.get(plan.newImage) ?? [];
-    items.push(plan);
-    selectedImages.set(plan.newImage, items);
-  }
-  for (const [image, items] of selectedImages) {
-    if (items.length > 1) {
-      for (const plan of items) {
-        revisao.push(`${plan.table} ID ${plan.id} (${plan.title}): capa selecionada também para ${items.filter((item) => item !== plan).map((item) => `${item.table} ID ${item.id}`).join(", ")} (${image})`);
-      }
-    }
-  }
-
-  const plansForImages = new Set(
-    [...selectedImages.values()]
-      .filter((items) => items.length === 1)
-      .flat()
-  );
-  for (const plan of plans) {
-    if (!plansForImages.has(plan)) continue;
-    await updateImage(plan.table, plan.id, plan.link, plan.oldImage, plan.newImage);
-  }
-
-  if (revisao.length > 0) {
-    console.error("REVISÃO NECESSÁRIA:");
-    for (const item of revisao) console.error(`- ${item}`);
-    process.exitCode = 1;
-  } else {
-    console.log(aplicar
-      ? "Capas atualizadas."
-      : "Prévia concluída. Execute novamente com --apply para atualizar.");
-  }
+  await main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 } finally {
   await pool.end();
 }

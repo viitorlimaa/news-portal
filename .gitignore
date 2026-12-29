@@ -29,3 +29,5 @@ dist
 
 # Database
 *.db
+
+capas-backup-*.json
