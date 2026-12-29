@@ -154,14 +154,24 @@ Depois de resolver as duplicatas, reinicie a aplicação para aplicar a migratio
 
 ## Correção das capas existentes
 
-Use o script de capas para processar apenas notícias 4, 5, 8, 9 e 11 e galerias 2 e 3. Ele usa a imagem editorial encontrada na página original das notícias e a foto principal cadastrada em `fotos` das galerias.
+O script processa somente os IDs 4, 5, 8, 9 e 11 de news e 2 e 3 de galerias. Para notícias, lê a imagem editorial do link; para galerias, usa a primeira foto cadastrada. Confirme os títulos e as imagens na prévia. Os IDs devem corresponder ao banco pretendido.
+
+Configure DATABASE_URL no ambiente ou em .env na raiz e execute
 
 ```powershell
+npm run test:covers
 npm run capas
+```
+
+A prévia não altera o banco. O script interrompe se faltar uma imagem, se o domínio não estiver na lista de compatibilidade ou se uma capa proposta coincidir com outra publicação no estado final. A lista scripts/allowed-image-hosts.json é uma cópia de lib/api/allowed-image-hosts.json do frontend e deve ser mantida sincronizada. A configuração adicional NEWS_IMAGE_BASE_URL do frontend não está incluída nessa lista.
+
+Depois de revisar a prévia e confirmar o banco de destino, execute
+
+```powershell
 npm run capas:apply
 ```
 
-A primeira execução é uma prévia. Somente `--apply` executa updates em `imagem`; cada update preserva ID e link originais como condições de concorrência. Registros sem imagem adequada são enviados para revisão e não são atualizados.
+A aplicação recalcula a prévia, verifica alterações concorrentes, salva as capas anteriores em capas-backup-*.json e grava todas as mudanças em uma transação. Guarde o backup para eventual restauração. A leitura de metadados não comprova que a imagem corresponde editorialmente à matéria ou que o servidor da imagem a disponibiliza. Se o script sinalizar pendências, revise os links e a lista de hosts antes de aplicar.
 
 ## Verificação de tipos
 
