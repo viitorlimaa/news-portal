@@ -16,6 +16,7 @@ describe("rotas HTTP", () => {
     titulo: string,
     dataPublicacao: string,
     ativo: boolean,
+    link = `https://example.com/noticia/${encodeURIComponent(titulo)}`,
   ) => request(startup.app)
     .post("/api/v1/news")
     .send({
@@ -26,7 +27,7 @@ describe("rotas HTTP", () => {
       imagem: "https://example.com/imagem.jpg",
       dataPublicacao,
       tags: "teste",
-      link: "https://example.com/noticia",
+      link,
       ativo,
     });
 
@@ -48,15 +49,18 @@ describe("rotas HTTP", () => {
   });
 
   it("retorna 409 ao tentar criar uma noticia com link duplicado", async () => {
+    const duplicateLink = "https://example.com/noticia/duplicada";
     const first = await createNews(
       "Primeira notícia",
       "2026-12-15T12:00:00.000Z",
       true,
+      duplicateLink,
     );
     const duplicate = await createNews(
       "Notícia repetida",
       "2026-12-16T12:00:00.000Z",
       true,
+      duplicateLink,
     );
 
     expect(first.status).toBe(201);
