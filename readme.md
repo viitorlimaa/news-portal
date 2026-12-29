@@ -154,24 +154,26 @@ Depois de resolver as duplicatas, reinicie a aplicação para aplicar a migratio
 
 ## Correção das capas existentes
 
-O script processa somente os IDs 4, 5, 8, 9 e 11 de news e 2 e 3 de galerias. Para notícias, lê a imagem editorial do link; para galerias, usa a primeira foto cadastrada. Confirme os títulos e as imagens na prévia. Os IDs devem corresponder ao banco pretendido.
+O script processa notícias 4, 5, 8, 9 e 11 e galerias 2 e 3. Confirme os títulos e o banco antes de aplicar. Para notícias, tenta ler a imagem editorial na página original. Para galerias, procura uma foto cadastrada que ainda não esteja em uso.
 
-Configure DATABASE_URL no ambiente ou em .env na raiz e execute
+Se a página não fornecer uma imagem utilizável, edite `scripts/cover-overrides.json` com URLs reais de imagens que você conferiu. As chaves são IDs por tabela, por exemplo `news/4` e `galerias/2`. O arquivo inicialmente contém um objeto vazio. As URLs devem usar um domínio da lista `scripts/allowed-image-hosts.json`, sincronizada com o frontend. Não use URLs de exemplo como capas reais.
+
+A comparação reconhece variantes de tamanho e corte de uma mesma foto do Unsplash. Para outros provedores, compara as URLs completas. Se faltar uma capa válida ou houver colisão, nenhuma alteração é gravada.
+
+Com DATABASE_URL no ambiente ou no .env da raiz, execute
 
 ```powershell
 npm run test:covers
 npm run capas
 ```
 
-A prévia não altera o banco. O script interrompe se faltar uma imagem, se o domínio não estiver na lista de compatibilidade ou se uma capa proposta coincidir com outra publicação no estado final. A lista scripts/allowed-image-hosts.json é uma cópia de lib/api/allowed-image-hosts.json do frontend e deve ser mantida sincronizada. A configuração adicional NEWS_IMAGE_BASE_URL do frontend não está incluída nessa lista.
-
-Depois de revisar a prévia e confirmar o banco de destino, execute
+Revise títulos e URLs na prévia. Após resolver todas as pendências e confirmar o banco de destino, execute
 
 ```powershell
 npm run capas:apply
 ```
 
-A aplicação recalcula a prévia, verifica alterações concorrentes, salva as capas anteriores em capas-backup-*.json e grava todas as mudanças em uma transação. Guarde o backup para eventual restauração. A leitura de metadados não comprova que a imagem corresponde editorialmente à matéria ou que o servidor da imagem a disponibiliza. Se o script sinalizar pendências, revise os links e a lista de hosts antes de aplicar.
+A aplicação recalcula a prévia, confere alterações concorrentes e salva as capas anteriores em `capas-backup-*.json` antes da gravação transacional. A leitura de metadados não comprova que a imagem corresponde à matéria ou está disponível.
 
 ## Verificação de tipos
 
