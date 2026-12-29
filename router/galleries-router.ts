@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import express from "express";
 import { container } from "tsyringe";
 import GalleriesController from "../controllers/galleries-controller.js";
+import { requireAdmin } from "../shared/require-admin.js";
 
 const galleriesRouter = express.Router();
 
@@ -12,7 +13,7 @@ galleriesRouter
     return galleries.get(req, res);
   });
 
-galleriesRouter.post("/api/v1/galleries", (req: Request, res: Response) => {
+galleriesRouter.post("/api/v1/galleries", requireAdmin, (req: Request, res: Response) => {
   const galleries = container.resolve(GalleriesController);
   return galleries.create(req, res);
 });
@@ -24,7 +25,7 @@ galleriesRouter
     return galleries.getById(req, res);
   });
 
-galleriesRouter.delete("/api/v1/galleries/:id", (req: Request, res: Response) => {
+galleriesRouter.delete("/api/v1/galleries/:id", requireAdmin, (req: Request, res: Response) => {
   const galleries = container.resolve(GalleriesController);
   return galleries.delete(req, res);
 });

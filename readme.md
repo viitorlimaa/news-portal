@@ -59,17 +59,20 @@ copy .env.example .env
 ```
 
 `PORT` e `NODE_ENV` têm padrões. `DATABASE_URL` é obrigatória para conectar ao PostgreSQL; sem ela, a aplicação encerra com erro de configuração.
+`ADMIN_API_KEY` é obrigatória e precisa ter pelo menos 32 caracteres. Sem ela, a aplicação não sobe.
 
 ## Variáveis de ambiente
 
 ```env
 PORT=5000
 DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
+ADMIN_API_KEY=substitua_por_uma_chave_secreta_com_pelo_menos_32_caracteres
 NODE_ENV=development
 ```
 
 - `PORT`: porta HTTP. Deve ser um número inteiro entre 1 e 65535. O padrão é `5000`.
 - `DATABASE_URL`: URL de conexão PostgreSQL. Configure o valor real somente nos segredos do ambiente local e do Render.
+- `ADMIN_API_KEY`: chave secreta usada nas operações de criação e exclusão. Envie-a no cabeçalho `Authorization: Bearer <chave>`. Configure antes da implantação no Render.
 - `NODE_ENV`: controla o seed. O seed só aceita `development` e é bloqueado em `production`.
 
 No PowerShell, as variáveis podem ser definidas para a sessão atual:
@@ -77,6 +80,7 @@ No PowerShell, as variáveis podem ser definidas para a sessão atual:
 ```powershell
 $env:PORT = "5001"
 $env:DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/news_portal"
+$env:ADMIN_API_KEY = "substitua_por_uma_chave_secreta_com_pelo_menos_32_caracteres"
 ```
 
 Para removê-las:
@@ -84,6 +88,7 @@ Para removê-las:
 ```powershell
 Remove-Item Env:PORT
 Remove-Item Env:DATABASE_URL
+Remove-Item Env:ADMIN_API_KEY
 ```
 
 ## Execução em desenvolvimento
@@ -209,11 +214,11 @@ Retorna uma notícia por ID.
 
 ### POST /api/v1/news
 
-Cria uma notícia.
+Cria uma notícia. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### DELETE /api/v1/news/:id
 
-Remove uma notícia.
+Remove uma notícia. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### GET /api/v1/videos/:page/:qtd
 
@@ -225,11 +230,11 @@ Retorna um vídeo por ID.
 
 ### POST /api/v1/videos
 
-Cria um vídeo.
+Cria um vídeo. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### DELETE /api/v1/videos/:id
 
-Remove um vídeo.
+Remove um vídeo. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### GET /api/v1/podcasts/:page/:qtd
 
@@ -241,11 +246,11 @@ Retorna um podcast por ID.
 
 ### POST /api/v1/podcasts
 
-Cria um podcast.
+Cria um podcast. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### DELETE /api/v1/podcasts/:id
 
-Remove um podcast.
+Remove um podcast. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### GET /api/v1/galleries/:page/:qtd
 
@@ -257,11 +262,11 @@ Retorna uma galeria por ID.
 
 ### POST /api/v1/galleries
 
-Cria uma galeria.
+Cria uma galeria. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ### DELETE /api/v1/galleries/:id
 
-Remove uma galeria.
+Remove uma galeria. Exige `Authorization: Bearer <ADMIN_API_KEY>`.
 
 ## Banco de dados
 
@@ -274,7 +279,7 @@ O projeto utiliza PostgreSQL. Ao iniciar, o sistema executa uma vez os arquivos 
 3. Use `npm ci` como build command e `npm start` como start command. O startup aplica migrations antes de iniciar o servidor.
 4. Não é necessário Persistent Disk; os dados ficam no banco Neon.
 
-As rotas de escrita permanecem acessíveis conforme o contrato atual da API. Configure os controles de acesso antes de expor endpoints administrativos publicamente.
+Todas as rotas de escrita exigem `Authorization: Bearer <ADMIN_API_KEY>`. Configure a variável no Render antes da implantação.
 
 ### Testes de integração
 
