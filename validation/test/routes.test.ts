@@ -47,6 +47,23 @@ describe("rotas HTTP", () => {
     expect(response.status).toBe(400);
   });
 
+  it("retorna 409 ao tentar criar uma noticia com link duplicado", async () => {
+    const first = await createNews(
+      "Primeira notícia",
+      "2026-12-15T12:00:00.000Z",
+      true,
+    );
+    const duplicate = await createNews(
+      "Notícia repetida",
+      "2026-12-16T12:00:00.000Z",
+      true,
+    );
+
+    expect(first.status).toBe(201);
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error).toBe("Já existe uma publicação com este link.");
+  });
+
   it("retorna 404 ao buscar noticia inexistente", async () => {
     const response = await request(startup.app).get("/api/v1/news/999999999");
 
