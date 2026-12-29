@@ -1,3 +1,4 @@
+/* global process, URL, fetch, AbortSignal, console */
 import "dotenv/config";
 import pg from "pg";
 import { readFile, writeFile } from "node:fs/promises";
